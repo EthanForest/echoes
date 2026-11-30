@@ -1697,7 +1697,9 @@ function updateBearAnimation(dt) {
   }
 }
 
-let V = "boot", G = null, S = null;
+let V = "menu", G = null, S = null;
+let pendingLoadSlot = null;
+let gameMenuOpen = false;
 let bootElapsed = 0;
 let bootProgress = 0;
 let bootSoundPlayed = false;
@@ -1861,7 +1863,7 @@ function syncThemeClass() {
   if (document.body) {
     document.body.classList.toggle("paper-theme", isPaperTheme());
     document.body.classList.toggle("boot-mode", V === "boot");
-    document.body.classList.toggle("login-mode", V === "intro");
+    document.body.classList.toggle("login-mode", V === "intro" || V === "menu");
   }
 }
 
@@ -2881,20 +2883,20 @@ function updTop() {
   const st = $("#st");
   const topTitle = $("#topTitle");
   const t = $("#toast");
-  if (!G || V === "boot" || V === "intro" || V === "end") {
+  if (!G || V === "boot" || V === "intro" || V === "menu" || V === "end") {
     if (topTitle) {
       topTitle.textContent = V === "boot"
         ? "ARRANQUE DEL SISTEMA"
         : V === "intro"
           ? "INICIO DE SESION DEL SISTEMA"
-          : "AVALANCHE(r) COSMOS 95";
+          : V === "menu" ? "MENU PRINCIPAL" : "AVALANCHE(r) COSMOS 95";
     }
     document.title = V === "intro" || V === "boot"
       ? "Inicio de Sesion del Sistema"
-      : "Frecuencia de Fondo · Estación Erial-7";
+      : "Beyond";
     st.innerHTML = V === "boot"
       ? `<span class="pill">BIOS v4.95</span>`
-      : V === "intro"
+      : V === "intro" || V === "menu"
         ? `<span class="pill">TERMINAL LOCAL</span>`
         : `<span class="pill">SESION FINALIZADA</span>`;
     t.textContent = flash;
@@ -2903,7 +2905,7 @@ function updTop() {
     return;
   }
   if (topTitle) topTitle.textContent = "AVALANCHE(r) COSMOS 95";
-  document.title = "Frecuencia de Fondo · Estación Erial-7";
+  document.title = "Beyond";
   const remAssigns = activeAssigns().length;
   const totalAssigns = nightAssignments.filter(a => a.night === shift).length || (shift >= 14 ? 5 : 3);
   const canLogout = allNightAssignsClosed();
@@ -2918,7 +2920,7 @@ function updTop() {
     <button class="alt" id="helpTutBtn" title="Iniciar tutorial interactivo con Snøskred" ${TUT || isTransitioningNight ? "disabled" : ""} style="padding:3px 8px;font-size:11px;font-weight:700">Tutorial</button>
     <button class="alt" id="muteBtn" style="padding:3px 8px;font-size:11px">${muted ? "SONIDO: OFF" : "SONIDO: ON"}</button>
     <span class="topbar-actions">
-      <button class="save-btn" id="saveGameBtn" title="Guardar o cargar partida" ${TUT || isTransitioningNight ? "disabled" : ""}>Guardar</button>
+      <button class="save-btn" id="saveGameBtn" title="Menú de partida" ${TUT || isTransitioningNight ? "disabled" : ""}>Menú</button>
       <button class="logout-btn" id="logoutShiftBtn" ${canLogout ? "" : "disabled"}>Cerrar sesión</button>
     </span>
   `;
@@ -2928,7 +2930,7 @@ function updTop() {
   if (sgb) sgb.onclick = () => {
     if (TUT || isTransitioningNight) return;
     beep(460, 0.07);
-    openSaveModal();
+    openGameMenu();
   };
   const mb = $("#muteBtn");
   if (mb) mb.onclick = () => { muted = !muted; if (muted) stopVoice(); updTop(); };
@@ -3229,6 +3231,7 @@ function tick(dt) {
     }
     return;
   }
+  if (V === "menu") return;
   if (V === "intro") {
     updateBearAnimation(dt);
     return;
@@ -3922,10 +3925,50 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
+function adminModalHtml() {
+  return adminModalOpen ? `
+        <div class="os-modal-backdrop" id="adminBackdrop">
+          <div class="os-modal-win" role="dialog" aria-modal="true" aria-label="Modo Admin">
+            <div class="os-win-bar">
+              <span>MODO ADMIN // CONFIGURACION DE INICIO</span>
+              <button class="alt" id="closeAdminBtn" style="padding:2px 8px;font-size:11px">X</button>
+            </div>
+            <div class="os-modal-body">
+              <div style="margin-bottom:14px">
+                <label for="adminPlayerName" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px">
+                  Introduzca su nombre de usuario
+                </label>
+                <input type="text" id="adminPlayerName" maxlength="32" value="${playerNameInput}" autocomplete="off" style="max-width:100%">
+              </div>
+              <div style="margin-bottom:14px">
+                <label for="startNight" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px">
+                  SELECTOR DE NOCHES:
+                </label>
+                <select id="startNight">
+                  ${NIGHT_SCENARIO_LABELS.map((lbl, idx) => `<option value="${idx}" ${selectedStartNight === idx ? "selected" : ""}>${lbl}</option>`).join("")}
+                </select>
+              </div>
+              <div class="card" style="margin:0 0 16px;padding:10px 12px">
+                <div style="font-size:12px;font-weight:700;margin-bottom:4px">MODO LIBRE / SANDBOX</div>
+                <div class="mut" style="font-size:11px">
+                  Inicia con mejoras al maximo, 200 PWR con recarga activa, $9999 CR y todo el Atlas + anomalias desbloqueadas.
+                </div>
+              </div>
+              <div class="row" style="justify-content:flex-end;gap:8px;margin:0">
+                <button class="alt" id="cancelAdminBtn">Cancelar</button>
+                <button class="alt" id="adminNormalBtn">Iniciar Noche</button>
+                <button class="primary-os" id="adminFreeBtn">Iniciar Modo Libre / Sandbox</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      ` : "";
+}
+
 function render() {
   syncThemeClass();
   const w = $("#win"), tb = $("#tabs");
-  if (V === "boot" || V === "intro" || V === "end") {
+  if (V === "boot" || V === "intro" || V === "menu" || V === "end") {
     tb.innerHTML = "";
   } else {
     const un = mail.filter(m => !m.read).length;
@@ -3968,6 +4011,21 @@ function render() {
           </div>
         </div>
       </div>`;
+  } else if (V === "menu") {
+    const n = getSavedSlotsCount();
+    h = `
+      <div class="login-win">
+        <div class="os-win-bar"><span>BEYOND</span><span>[MENU]</span></div>
+        <div class="login-body">
+          <h2 style="margin:6px 0 22px;letter-spacing:.25em">BEYOND</h2>
+          <div class="row" style="flex-direction:column;align-items:center;gap:10px;margin:0">
+            <button id="menuNewBtn" class="primary-os" style="min-width:230px">Nuevo Juego</button>
+            <button id="menuLoadBtn" class="alt" style="min-width:230px" ${n ? "" : "disabled"}>Cargar partida${n ? ` (${n})` : ""}</button>
+            <button id="openAdminBtn" class="alt" style="min-width:230px">Modo Admin</button>
+          </div>
+        </div>
+      </div>
+      ${adminModalHtml()}`;
   } else if (V === "intro") {
     h = `
       <div class="login-win">
@@ -3981,14 +4039,13 @@ function render() {
           </div>
           <div style="max-width:340px;margin:0 auto 18px;text-align:left">
             <label for="playerName" style="display:block;font-size:13px;font-weight:700;margin-bottom:8px">
-              Introduzca su nombre de usuario
+              ${pendingLoadSlot ? "Nombre de la partida" : "Introduzca su nombre de usuario"}
             </label>
-            <input type="text" id="playerName" maxlength="32" value="${playerNameInput}" autocomplete="off">
+            <input type="text" id="playerName" maxlength="32" value="${pendingLoadSlot ? (readSaveStore()[pendingLoadSlot]?.summary?.playerName || "") : playerNameInput}" autocomplete="off" ${pendingLoadSlot ? "readonly" : ""}>
           </div>
           <div class="row" style="justify-content:center;gap:10px;margin-top:8px">
-            <button id="go" class="primary-os">Iniciar sistema</button>
-            <button id="openSaveLoginBtn" class="alt">Cargar partida${getSavedSlotsCount() ? ` (${getSavedSlotsCount()})` : ""}</button>
-            <button id="openAdminBtn" class="alt">Iniciar Modo Admin</button>
+            <button id="go" class="primary-os">Iniciar sesión</button>
+            <button id="backMenuBtn" class="alt">Volver</button>
           </div>
         </div>
       </div>
@@ -4019,45 +4076,7 @@ function render() {
             <img id="bearSpriteImg" class="xp-bear-img ${bearHopPending ? "hop" : ""}" src="${BEAR_FRAMES[bearFrameIdx]}" alt="Asistente Avalanche">
           </div>
         </div>
-      </div>
-
-      ${adminModalOpen ? `
-        <div class="os-modal-backdrop" id="adminBackdrop">
-          <div class="os-modal-win" role="dialog" aria-modal="true" aria-label="Modo Admin">
-            <div class="os-win-bar">
-              <span>MODO ADMIN // CONFIGURACION DE INICIO</span>
-              <button class="alt" id="closeAdminBtn" style="padding:2px 8px;font-size:11px">X</button>
-            </div>
-            <div class="os-modal-body">
-              <div style="margin-bottom:14px">
-                <label for="adminPlayerName" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px">
-                  Introduzca su nombre de usuario
-                </label>
-                <input type="text" id="adminPlayerName" maxlength="32" value="${playerNameInput}" autocomplete="off" style="max-width:100%">
-              </div>
-              <div style="margin-bottom:14px">
-                <label for="startNight" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px">
-                  SELECTOR DE NOCHES:
-                </label>
-                <select id="startNight">
-                  ${NIGHT_SCENARIO_LABELS.map((lbl, idx) => `<option value="${idx}" ${selectedStartNight === idx ? "selected" : ""}>${lbl}</option>`).join("")}
-                </select>
-              </div>
-              <div class="card" style="margin:0 0 16px;padding:10px 12px">
-                <div style="font-size:12px;font-weight:700;margin-bottom:4px">MODO LIBRE / SANDBOX</div>
-                <div class="mut" style="font-size:11px">
-                  Inicia con mejoras al maximo, 200 PWR con recarga activa, $9999 CR y todo el Atlas + anomalias desbloqueadas.
-                </div>
-              </div>
-              <div class="row" style="justify-content:flex-end;gap:8px;margin:0">
-                <button class="alt" id="cancelAdminBtn">Cancelar</button>
-                <button class="alt" id="adminNormalBtn">Iniciar Noche</button>
-                <button class="primary-os" id="adminFreeBtn">Iniciar Modo Libre / Sandbox</button>
-              </div>
-            </div>
-          </div>
-        </div>
-      ` : ""}`;
+      </div>`;
   } else if (V === "mail") {
     const sm = mail.find(m => m.id === selMail) || mail[0] || null;
     if (sm && !sm.read) { sm.read = 1; selMail = sm.id; }
@@ -4591,7 +4610,17 @@ function bindEvents(w) {
     setTimeout(() => apn.focus(), 30);
   }
 
+  on("#menuNewBtn", () => { beep(460, 0.08); pendingLoadSlot = null; startBootSequence(); });
+  on("#menuLoadBtn", () => { beep(460, 0.08); openSaveModal(); });
+  on("#backMenuBtn", () => { beep(420, 0.05); pendingLoadSlot = null; goMenu(); });
   on("#go", () => {
+    if (pendingLoadSlot) {
+      const rec = readSaveStore()[pendingLoadSlot];
+      pendingLoadSlot = null;
+      if (rec && rec.state && restoreGameState(rec.state)) { beep(580, 0.11); msg(`[OK] Partida cargada · ${rec.summary.playerName} (${shiftLabel(shift)})`, 1); }
+      else goMenu();
+      return;
+    }
     const val = w.querySelector("#playerName")?.value || playerNameInput;
     if (bootLoginChimePending && !bootSoundPlayed) {
       playStartupSound(false);
@@ -5223,7 +5252,7 @@ function bindEvents(w) {
     render();
   });
 
-  on("#rsBtn", () => { adminModalOpen = false; bearMsg = BEAR_WELCOME_MSG; bearFarewell = false; bearDialogOpen = false; bearTalkingTimer = 0; bearFrameIdx = 0; V = "intro"; updTop(); render(); });
+  on("#rsBtn", () => { adminModalOpen = false; bearMsg = BEAR_WELCOME_MSG; bearFarewell = false; bearDialogOpen = false; bearTalkingTimer = 0; bearFrameIdx = 0; V = "menu"; updTop(); render(); });
 }
 
 // ============================================================================
@@ -6015,7 +6044,7 @@ function closeAssistantHelp() {
 
 function asstHelpUpdate(dt) {
   if (!ASST_HELP) return;
-  if (V === "boot" || V === "intro" || V === "end") {
+  if (V === "boot" || V === "intro" || V === "menu" || V === "end") {
     closeAssistantHelp();
     return;
   }
@@ -6107,7 +6136,7 @@ function captureGameState() {
     ? Math.max(0, (performance.now() - R.t0) / 1000)
     : 0;
 
-  const safeView = (V && V !== "boot" && V !== "intro" && V !== "end") ? V : "mail";
+  const safeView = (V && V !== "boot" && V !== "intro" && V !== "menu" && V !== "end") ? V : "mail";
 
   return {
     view: safeView,
@@ -6324,7 +6353,7 @@ function autoSaveGame() {
   routeTick();
   if (TUT || isTransitioningNight) return false;
   if (!G || !S || S.tutorial) return false;
-  if (V === "boot" || V === "intro" || V === "end") return false;
+  if (V === "boot" || V === "intro" || V === "menu" || V === "end") return false;
   return saveToSlot("auto", true);
 }
 
@@ -6336,6 +6365,7 @@ function loadFromSlot(slotId) {
     return msg("[ERR] La ranura seleccionada está vacía", 0);
   }
   closeSaveModal();
+  if (V === "menu") { pendingLoadSlot = slotId; beep(580, 0.08); startBootSequence(); return; }
   if (restoreGameState(record.state)) {
     beep(580, 0.11);
     msg(`[OK] Partida cargada · ${record.summary.playerName} (${shiftLabel(shift)})`, 1);
@@ -6349,7 +6379,7 @@ function deleteSaveSlot(slotId) {
   saveDeleteConfirmId = null;
   beep(320, 0.08);
   if (saveModalOpen) renderSaveModal();
-  if (V === "intro") render();
+  if (V === "intro" || V === "menu") render();
 }
 
 function exportSaveRecordToFile(record) {
@@ -6403,6 +6433,56 @@ function importSaveFromFile(file) {
   reader.readAsText(file);
 }
 
+function goMenu() {
+  V = "menu";
+  updTop();
+  render();
+}
+
+function closeGameMenu() {
+  gameMenuOpen = false;
+  const r = document.querySelector("#gameMenuRoot");
+  if (r) r.innerHTML = "";
+}
+
+function openGameMenu() {
+  gameMenuOpen = true;
+  let r = document.querySelector("#gameMenuRoot");
+  if (!r) { r = document.createElement("div"); r.id = "gameMenuRoot"; document.body.appendChild(r); }
+  r.innerHTML = `
+    <div class="os-modal-backdrop">
+      <div class="os-modal-win" role="dialog" aria-modal="true" aria-label="Menú">
+        <div class="os-win-bar"><span>MENU</span><button class="alt" id="gmClose" style="padding:2px 8px;font-size:11px">X</button></div>
+        <div class="os-modal-body">
+          <div class="row" style="flex-direction:column;gap:10px;margin:0">
+            <button class="primary-os" id="gmSave">Guardar / Cargar partida</button>
+            <button class="alt" id="gmMenu">Volver al Menú</button>
+            <button class="alt" id="gmBack">Continuar</button>
+          </div>
+        </div>
+      </div>
+    </div>`;
+  const q = x => r.querySelector(x);
+  q("#gmClose").onclick = q("#gmBack").onclick = () => { beep(420, 0.05); closeGameMenu(); };
+  q("#gmSave").onclick = () => { closeGameMenu(); openSaveModal(); };
+  q("#gmMenu").onclick = () => { closeGameMenu(); returnToMenu(); };
+}
+
+function returnToMenu() {
+  autoSaveGame();
+  stopVoice();
+  G = null; S = null; R = null;
+  sigs = []; mail = []; selMail = null; nightAssignments = []; nightAssignPool = [];
+  outbox = []; selPkgId = null; cur = null; srv = null; pendingEvals = []; pendingOverrideSig = null;
+  discoveredModels = new Set(); atlasSpecMode = new Set();
+  Object.keys(SPEC_BUFFERS).forEach(k => delete SPEC_BUFFERS[k]);
+  en = 100; cap = 100; shift = 0; rd = 0; flash = ""; flashT = 0;
+  isTransitioningNight = false; pendingLoadSlot = null;
+  adminModalOpen = false; bearMsg = BEAR_WELCOME_MSG; bearFarewell = false; bearDialogOpen = false; bearTalkingTimer = 0; bearFrameIdx = 0;
+  closeSaveModal();
+  goMenu();
+}
+
 function ensureSaveModalRoot() {
   let root = document.querySelector("#saveModalRoot");
   if (root) return root;
@@ -6432,7 +6512,7 @@ function renderSaveModal() {
     return;
   }
 
-  const inActiveSession = Boolean(G && S && !S.tutorial && V !== "boot" && V !== "intro" && V !== "end");
+  const inActiveSession = Boolean(G && S && !S.tutorial && V !== "boot" && V !== "intro" && V !== "menu" && V !== "end");
   const store = readSaveStore();
 
   const slotsHtml = SAVE_SLOT_DEFS.map(def => {
@@ -6592,7 +6672,7 @@ window.addEventListener("keydown", unlockBootAudioOnGesture, { passive: true });
 function bootTerminal() {
   try {
     preloadAllSprites();
-    startBootSequence();
+    goMenu();
     requestAnimationFrame(loop);
   } catch (err) {
     const w = document.querySelector("#win");
