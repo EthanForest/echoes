@@ -4039,7 +4039,7 @@ function render() {
           </div>
           <div style="max-width:340px;margin:0 auto 18px;text-align:left">
             <label for="playerName" style="display:block;font-size:13px;font-weight:700;margin-bottom:8px">
-              ${pendingLoadSlot ? "Nombre de la partida" : "Introduzca su nombre de usuario"}
+              ${pendingLoadSlot ? " " : "Introduzca su nombre de usuario"}
             </label>
             ${pendingLoadSlot
               ? `<div id="loadedSaveName" style="font-size:18px;font-weight:700;padding:6px 0;word-break:break-word">${String(readSaveStore()[pendingLoadSlot]?.summary?.playerName || "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]))}</div>`
