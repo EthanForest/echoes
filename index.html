@@ -4041,7 +4041,9 @@ function render() {
             <label for="playerName" style="display:block;font-size:13px;font-weight:700;margin-bottom:8px">
               ${pendingLoadSlot ? "Nombre de la partida" : "Introduzca su nombre de usuario"}
             </label>
-            <input type="text" id="playerName" maxlength="32" value="${pendingLoadSlot ? (readSaveStore()[pendingLoadSlot]?.summary?.playerName || "") : playerNameInput}" autocomplete="off" ${pendingLoadSlot ? "readonly" : ""}>
+            ${pendingLoadSlot
+              ? `<div id="loadedSaveName" style="font-size:18px;font-weight:700;padding:6px 0;word-break:break-word">${String(readSaveStore()[pendingLoadSlot]?.summary?.playerName || "").replace(/[&<>"]/g, ch => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[ch]))}</div>`
+              : `<input type="text" id="playerName" maxlength="32" value="${playerNameInput}" autocomplete="off">`}
           </div>
           <div class="row" style="justify-content:center;gap:10px;margin-top:8px">
             <button id="go" class="primary-os">Iniciar sesión</button>
