@@ -1257,14 +1257,14 @@ const MODELS = [
   {id:"est_trinaria", cat:0, name:"Sistema Trinario", img:"Signals/trinary_star.png", audioSrc:"assets/audio/trinary_star.mp3", audioVol:0.48, freq:295, wave:"triangle", pattern:"band3", desc:"Tres focos gravitacionales sincronizados."},
   {id:"est_binaria", cat:0, name:"Estrella Binaria", img:"Signals/binary_star.png", audioSrc:"assets/audio/binary_star.mp3", audioVol:0.48, freq:255, wave:"triangle", pattern:"band3", desc:"Doble pico orbital con modulacion en 3 bandas."},
   // 1: Planeta y Lunas/Enanos (13 modelos)
-  
+
+  {id:"pla_mercurio", cat:1, name:"Mercurio", img:"Signals/mercury.png", audioSrc:"assets/audio/mercury.mp3", audioVol:0.48, freq:120, wave:"sine", pattern:"band4", desc:"Planeta rocoso mas cercano al Sol, con extremos termicos."},
   {id:"pla_venus", cat:1, name:"Venus", img:"Signals/venus.png", audioSrc:"assets/audio/venus.mp3", audioVol:0.48, freq:106, wave:"sine", pattern:"band4", desc:"Planeta rocoso con cobertura nubosa densa de alto albedo."},
   {id:"pla_marte", cat:1, name:"Marte", img:"Signals/mars.png", audioSrc:"assets/audio/mars.mp3", audioVol:0.48, freq:112, wave:"sine", pattern:"band4", desc:"Planeta rocoso con casquetes polares y superficie ferrosa."},
   {id:"pla_jupiter", cat:1, name:"Jupiter", img:"Signals/jupiter.png", audioSrc:"assets/audio/jupiter.mp3", audioVol:0.48, freq:132, wave:"sine", pattern:"band4", desc:"Gigante gaseoso con franjas atmosfericas densas."},
   {id:"pla_saturno", cat:1, name:"Saturno", img:"Signals/saturn.png", audioSrc:"assets/audio/saturn.mp3", audioVol:0.48, freq:148, wave:"triangle", pattern:"band4", desc:"Gigante gaseoso con sistema de anillos de alta densidad."},
   {id:"pla_urano", cat:1, name:"Urano", img:"Signals/uranus.png", audioSrc:"assets/audio/uranus.mp3", audioVol:0.48, freq:138, wave:"sine", pattern:"band4", desc:"Gigante helado con eje de rotacion fuertemente inclinado."},
   {id:"pla_neptuno", cat:1, name:"Neptuno", img:"Signals/neptune.png", audioSrc:"assets/audio/neptune.mp3", audioVol:0.48, freq:144, wave:"sine", pattern:"band4", desc:"Gigante helado profundo con vientos supersonicos."},
-  {id:"pla_mercurio", cat:1, name:"Mercurio", img:"Signals/mercury.png", audioSrc:"assets/audio/mercury.mp3", audioVol:0.48, freq:120, wave:"sine", pattern:"band4", desc:"Planeta rocoso mas cercano al Sol, con extremos termicos."},
   {id:"pla_exoplaneta", cat:1, name:"Exoplaneta", img:"Signals/exoplanet.png", audioSrc:"assets/audio/exoplanet.mp3", audioVol:0.48, freq:124, wave:"sine", pattern:"band4", desc:"Mundo extrasolar detectado por transito espectral."},
   {id:"pla_luna", cat:1, name:"Luna", img:"Signals/moon.png", audioSrc:"assets/audio/moon.mp3", audioVol:0.48, freq:94, wave:"sine", pattern:"band4", desc:"Satelite natural rocoso marcado por cuencas de impacto."},
   {id:"pla_io", cat:1, name:"Io", img:"Signals/io.png", audioSrc:"assets/audio/io.mp3", audioVol:0.48, freq:98, wave:"triangle", pattern:"band4", desc:"Satelite volcanico activo con flujo de plasma orbital."},
@@ -1440,6 +1440,7 @@ const ANOMALY_DEFS = [
     type: "virgo_dragon",
     title: "Virgo Red Dragon",
     img: "Signals/virgo_dragon_anomaly.png",
+    audioSrc: "assets/audio/virgo_reddragon.mp3",
     cat: 4,
     freq: 128,
     wave: "triangle",
