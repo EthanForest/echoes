@@ -510,6 +510,7 @@ body.boot-mode .boot-screen{
   height:100%;
   padding:20px;
 }
+body.menu-bg{background:#000 url("assets/menu_bg.png") center/cover no-repeat fixed}
 body.login-mode .terminal{
   background:transparent;
   border:none;
@@ -1486,7 +1487,17 @@ const CHATTER = [
   ["Excursion a la sierra","Soy {n}. Estamos planeando una salida a observar el cielo el mes que viene. Ojala puedas venir."],
   ["Un saludo","Soy {n}. Solo queria desearte que estes bien. Esa soledad no es facil."],
   ["Tus señales","Soy {n}. Gracias a tus capturas pude cerrar una investigacion pendiente. Te debo una."],
-  ["Cena de fin de año","Soy {n}. Planeamos una cena informal el mes proximo. Si terminas pronto tu guardia, te esperamos."]
+  ["Cena de fin de año","Soy {n}. Planeamos una cena informal el mes proximo. Si terminas pronto tu guardia, te esperamos."],
+  ["Libro para las noches largas","Soy {n}. Te recomiendo una novela de ciencia ficción para las noches largas. Te acompaña bien con el zumbido de la estación."],
+  ["Mi gato y tus señales","Soy {n}. Mi gato se queda mirando fijo el monitor cuando reproduzco tus audios. Creo que aprueba tu trabajo."],
+  ["Lluvia en el laboratorio","Soy {n}. Aquí llueve sin parar y el laboratorio huele a tierra mojada. Disfruta el silencio de allá arriba."],
+  ["Una receta para el frío","Soy {n}. Te paso mi receta de caldo para las guardias frías: caldo, papas y mucha pimienta. Ojalá puedas preparártelo."],
+  ["Cumpleaños de un colega","Soy {n}. Estamos firmando una tarjeta para un colega que cumple años. Si quieres, escríbele unas líneas por correo."],
+  ["Congreso del próximo año","Soy {n}. Estoy preparando un póster para un congreso del próximo año y voy a citar tus mediciones. Te mantendré al tanto."],
+  ["Partido del sábado","Soy {n}. El equipo del instituto juega el sábado y vamos perdiendo la apuesta. ¿Algún pronóstico desde ahí arriba?"],
+  ["Foto del amanecer","Soy {n}. Intenté fotografiar el amanecer desde el techo del edificio y salió una mancha naranja. Algún día aprenderé."],
+  ["La planta de la oficina","Soy {n}. La planta de la oficina por fin floreció después de dos años. Pensé que te gustaría saberlo."],
+  ["Música para trabajar","Soy {n}. Armé una lista de música tranquila para trabajar de noche. Te la recomiendo con el volumen bajito."]
 ];
 const ENDS = {
   EVAC:{t:"EVACUACION",p:"Tu reporte llego a la ONU. Fuiste evacuado de las instalaciones y trasladado a un bunker cientifico."},
@@ -1589,13 +1600,23 @@ const NIGHT_SCENARIO_LABELS = [
   "Noche 7 — Enana Marrón",
   "Noche 8 — Víspera de tormenta ",
   "Noche 9 — Fallo óptico CRT",
-  "Noche 10 — Subcategorías",
-  "Noche 11 — Corte de generador",
-  "Noche 12 — Vigilancia crítica",
-  "Noche 13 — Sector profundo",
-  "Noche 14 — Penúltima guardia",
-  "Noche 15 — Guardia final"
 ];
+const NIGHT_SCENARIOS = NIGHT_SCENARIO_LABELS.map((label, i) => ({v: String(i), label}));
+NIGHT_SCENARIOS.push(
+  {v:"9", label:"Noche 10 — Correo de la ONU y Voyager I"},
+  {v:"10", label:"Noche 11 — Corte de generador"},
+  {v:"11", label:"Noche 12 — Vigilancia crítica"},
+  {v:"12", label:"Noche 13 — Selección de ruta (sin ruta fija)"}
+);
+{
+  const RL = {
+    nave:["Ruta Nave", ["Nave 1","Nave 2","Nave 3","Nave 4","Nave 5","Nave 6 · Reporte ONU","Final"]],
+    tierra:["Ruta Tierra", ["Estación 1","Estación 2","Estación 3","Astronauta 1","Astronauta 2","Tierra","The End"]],
+    dragon:["Ruta Dragón", ["Alfa Centauri 1","Alfa Centauri 2","Alfa Centauri 3","Alfa Centauri 4","Dragón Rojo","Sin Imagen","Cierre"]]
+  };
+  Object.keys(RL).forEach(r => [12,15,18,21,24,27,29].forEach((n, i) => NIGHT_SCENARIOS.push({v:`${n}:${r}`, label:`Noche ${n + 1} — ${RL[r][0]}: ${RL[r][1][i]}`})));
+}
+const scenRoute = v => (String(v).split(":")[1] || null);
 
 const LIVE_STORAGE_KEY = "erial7_live_sessions_v1";
 let bc = null;
@@ -1706,6 +1727,9 @@ let bootSoundPlayed = false;
 let bootLoginChimePending = false;
 let startupAudio = null;
 let adminModalOpen = false;
+let adminUnlocked = false, adminPassError = false;
+let selectedScenarioVal = "0";
+const chatterUsed = new Set();
 let playerNameInput = "";
 let selectedStartNight = 0;
 let isFreeMode = false;
@@ -1864,6 +1888,7 @@ function syncThemeClass() {
     document.body.classList.toggle("paper-theme", isPaperTheme());
     document.body.classList.toggle("boot-mode", V === "boot");
     document.body.classList.toggle("login-mode", V === "intro" || V === "menu");
+    document.body.classList.toggle("menu-bg", V === "menu");
   }
 }
 
@@ -2160,6 +2185,19 @@ function playStartupSound(forceReplay = false) {
   } catch (_) {
     return false;
   }
+}
+
+function fadeThen(fn) {
+  const o = document.createElement("div");
+  o.style.cssText = "position:fixed;inset:0;background:#000;opacity:0;transition:opacity .45s ease;z-index:99999;pointer-events:all";
+  document.body.appendChild(o);
+  void o.offsetWidth;
+  o.style.opacity = "1";
+  setTimeout(() => {
+    try { fn(); } finally {
+      setTimeout(() => { o.style.pointerEvents = "none"; o.style.opacity = "0"; setTimeout(() => o.remove(), 500); }, 80);
+    }
+  }, 470);
 }
 
 function startBootSequence() {
@@ -2737,8 +2775,13 @@ function initShift() {
       {kind: "un_notice", sender: "ONU ESPACIO", tag: `N${shift + 1} · ONU`}
     );
   }
+  if (shift === 0) {
+    const sw = SCIENTISTS[0];
+    addMail("Bienvenido a la estación", "Soy " + sw.name + ". Bienvenido a la estación. Las primeras noches son para aclimatarte: tómate tu tiempo con el mapa, el procesador y el equipo. Te deseo mucha suerte en tu primera guardia.", {sender: sw.name, tag:"N1"});
+  }
   if (shift >= 4 && shift <= 14 && Math.random() < 0.4) {
-    const c = CHATTER[Math.floor(Math.random() * CHATTER.length)], sc = SCIENTISTS[Math.floor(Math.random() * SCIENTISTS.length)];
+    const pool0 = CHATTER.filter(x => !chatterUsed.has(x[0])), pool = pool0.length ? pool0 : CHATTER, c = pool[Math.floor(Math.random() * pool.length)], sc = SCIENTISTS[Math.floor(Math.random() * SCIENTISTS.length)];
+    chatterUsed.add(c[0]);
     addMail(c[0], c[1].replace("{n}", sc.name), {sender: sc.name, tag:`N${shift + 1}`});
   }
   if (shift === 27 && route === "nave") {
@@ -2752,7 +2795,7 @@ function initShift() {
   autoSaveGame();
 }
 
-function start(operatorName, startNightIdx = 0, sandboxMode = false) {
+function start(operatorName, startNightIdx = 0, sandboxMode = false, forcedRoute = null) {
   const cleanName = (operatorName || "").trim();
   if (!cleanName) {
     msg("[ERR] Ingresa tu nombre antes de iniciar la guardia", 0);
@@ -2810,14 +2853,14 @@ function start(operatorName, startNightIdx = 0, sandboxMode = false) {
       textData: a.textData
     }));
     firstAnomalyFound = true;
-    hasFloppyDisk = true; floppyCount = 4;
+    hasFloppyDisk = true; floppyCount = 4; route = forcedRoute || null;
     floppyStoredAnomalies = [];
   } else {
     discoveredModels = new Set();
     discoveredAnomalies = [];
     firstAnomalyFound = false;
     flockMailSent = false;
-    hasFloppyDisk = false; floppyCount = 0; route = null;
+    hasFloppyDisk = false; floppyCount = 0; route = forcedRoute || null;
     floppyStoredAnomalies = [];
   }
 
@@ -3926,11 +3969,29 @@ function loop(now) {
 }
 
 function adminModalHtml() {
+  if (adminModalOpen && !adminUnlocked) return `
+        <div class="os-modal-backdrop" id="adminBackdrop">
+          <div class="os-modal-win" role="dialog" aria-modal="true" aria-label="Modo Libre">
+            <div class="os-win-bar">
+              <span>MODO LIBRE // ACCESO PROTEGIDO</span>
+              <button class="alt" id="closeAdminBtn" style="padding:2px 8px;font-size:11px">X</button>
+            </div>
+            <div class="os-modal-body">
+              <label for="adminPass" style="display:block;font-size:12px;font-weight:700;margin-bottom:6px">Contraseña</label>
+              <input type="password" id="adminPass" autocomplete="off" style="max-width:100%">
+              ${adminPassError ? `<div style="color:#ef4444;font-size:12px;margin-top:6px">Contraseña incorrecta</div>` : ""}
+              <div class="row" style="justify-content:flex-end;gap:8px;margin:14px 0 0">
+                <button class="alt" id="cancelAdminBtn">Cancelar</button>
+                <button class="primary-os" id="adminPassBtn">Entrar</button>
+              </div>
+            </div>
+          </div>
+        </div>`;
   return adminModalOpen ? `
         <div class="os-modal-backdrop" id="adminBackdrop">
-          <div class="os-modal-win" role="dialog" aria-modal="true" aria-label="Modo Admin">
+          <div class="os-modal-win" role="dialog" aria-modal="true" aria-label="Modo Libre">
             <div class="os-win-bar">
-              <span>MODO ADMIN // CONFIGURACION DE INICIO</span>
+              <span>MODO LIBRE // CONFIGURACION DE INICIO</span>
               <button class="alt" id="closeAdminBtn" style="padding:2px 8px;font-size:11px">X</button>
             </div>
             <div class="os-modal-body">
@@ -3945,7 +4006,7 @@ function adminModalHtml() {
                   SELECTOR DE NOCHES:
                 </label>
                 <select id="startNight">
-                  ${NIGHT_SCENARIO_LABELS.map((lbl, idx) => `<option value="${idx}" ${selectedStartNight === idx ? "selected" : ""}>${lbl}</option>`).join("")}
+                  ${NIGHT_SCENARIOS.map(o => `<option value="${o.v}" ${selectedScenarioVal === o.v ? "selected" : ""}>${o.label}</option>`).join("")}
                 </select>
               </div>
               <div class="card" style="margin:0 0 16px;padding:10px 12px">
@@ -4021,7 +4082,7 @@ function render() {
           <div class="row" style="flex-direction:column;align-items:center;gap:10px;margin:0">
             <button id="menuNewBtn" class="primary-os" style="min-width:230px">Nuevo Juego</button>
             <button id="menuLoadBtn" class="alt" style="min-width:230px" ${n ? "" : "disabled"}>Cargar partida${n ? ` (${n})` : ""}</button>
-            <button id="openAdminBtn" class="alt" style="min-width:230px">Modo Admin</button>
+            <button id="openAdminBtn" class="alt" style="min-width:230px">Modo Libre</button>
           </div>
         </div>
       </div>
@@ -4035,7 +4096,7 @@ function render() {
         </div>
         <div class="login-body">
           <div class="user-avatar-frame" aria-label="Usuario">
-            <img src="assets/avatar_main.jpg" alt="Usuario">
+            <img src="assets/avatar.jpg" alt="Usuario">
           </div>
           <div style="max-width:340px;margin:0 auto 18px;text-align:left">
             <label for="playerName" style="display:block;font-size:13px;font-weight:700;margin-bottom:8px">
@@ -4110,7 +4171,7 @@ function render() {
               <div class="mail-reader-head">
                 <div class="mail-sender-box">
                   <div class="mail-sender-avatar" aria-hidden="true">
-                    <img src="assets/User-avatar.webp" alt="">
+                    <img src="assets/avatar.jpg" alt="">
                   </div>
                   <span class="mail-sender-name">${senderLabel}</span>
                 </div>
@@ -4568,10 +4629,23 @@ function bindEvents(w) {
 
   const pn = w.querySelector("#playerName");
   const apn = w.querySelector("#adminPlayerName");
+  const ap = w.querySelector("#adminPass");
+  const checkAdminPass = v => {
+    if (v === "Antares034") { adminUnlocked = true; adminPassError = false; beep(620, 0.1); }
+    else { adminPassError = true; beep(200, 0.15); }
+    render();
+  };
+  if (ap) {
+    ap.onkeydown = e => {
+      if (e.key === "Enter") checkAdminPass(ap.value);
+      else if (e.key === "Escape") { adminModalOpen = false; render(); }
+    };
+    setTimeout(() => ap.focus(), 30);
+  }
   const sn = w.querySelector("#startNight");
 
   if (sn) {
-    sn.onchange = e => { selectedStartNight = +e.target.value; };
+    sn.onchange = e => { selectedStartNight = parseInt(e.target.value); selectedScenarioVal = e.target.value; };
   }
 
   if (pn) {
@@ -4600,10 +4674,10 @@ function bindEvents(w) {
     };
     apn.onkeydown = e => {
       if (e.key === "Enter") {
-        const nightVal = sn ? +sn.value : selectedStartNight;
+        const nightVal = sn ? parseInt(sn.value) : selectedStartNight;
         beep(620, 0.12);
         adminModalOpen = false;
-        start(apn.value, nightVal, true);
+        start(apn.value, nightVal, true, sn ? scenRoute(sn.value) : null);
       } else if (e.key === "Escape") {
         adminModalOpen = false;
         render();
@@ -4612,8 +4686,9 @@ function bindEvents(w) {
     setTimeout(() => apn.focus(), 30);
   }
 
-  on("#menuNewBtn", () => { beep(460, 0.08); pendingLoadSlot = null; startBootSequence(); });
-  on("#menuLoadBtn", () => { beep(460, 0.08); openSaveModal(); });
+  on("#adminPassBtn", () => checkAdminPass(w.querySelector("#adminPass")?.value || ""));
+  on("#menuNewBtn", () => { beep(460, 0.08); fadeThen(() => { pendingLoadSlot = null; startBootSequence(); }); });
+  on("#menuLoadBtn", () => { beep(460, 0.08); fadeThen(() => openSaveModal()); });
   on("#backMenuBtn", () => { beep(420, 0.05); pendingLoadSlot = null; goMenu(); });
   on("#go", () => {
     if (pendingLoadSlot) {
@@ -4683,7 +4758,8 @@ function bindEvents(w) {
     openSaveModal();
   });
 
-  on("#openAdminBtn", () => {
+  on("#openAdminBtn", () => fadeThen(() => {
+    adminUnlocked = false; adminPassError = false;
     const val = w.querySelector("#playerName")?.value;
     if (typeof val === "string") playerNameInput = val;
     if (bootLoginChimePending && !bootSoundPlayed) {
@@ -4693,7 +4769,7 @@ function bindEvents(w) {
     }
     adminModalOpen = true;
     render();
-  });
+  }));
 
   on("#closeAdminBtn", () => {
     beep(380, 0.06);
@@ -4709,18 +4785,18 @@ function bindEvents(w) {
 
   on("#adminNormalBtn", () => {
     const val = w.querySelector("#adminPlayerName")?.value || playerNameInput;
-    const nightVal = sn ? +sn.value : selectedStartNight;
+    const nightVal = sn ? parseInt(sn.value) : selectedStartNight;
     beep(520, 0.1);
     adminModalOpen = false;
-    start(val, nightVal, false);
+    start(val, nightVal, false, sn ? scenRoute(sn.value) : null);
   });
 
   on("#adminFreeBtn", () => {
     const val = w.querySelector("#adminPlayerName")?.value || playerNameInput;
-    const nightVal = sn ? +sn.value : selectedStartNight;
+    const nightVal = sn ? parseInt(sn.value) : selectedStartNight;
     beep(620, 0.12);
     adminModalOpen = false;
-    start(val, nightVal, true);
+    start(val, nightVal, true, sn ? scenRoute(sn.value) : null);
   });
 
   w.querySelectorAll("[data-m]").forEach(el => el.onclick = () => {
@@ -6367,7 +6443,7 @@ function loadFromSlot(slotId) {
     return msg("[ERR] La ranura seleccionada está vacía", 0);
   }
   closeSaveModal();
-  if (V === "menu") { pendingLoadSlot = slotId; beep(580, 0.08); startBootSequence(); return; }
+  if (V === "menu") { pendingLoadSlot = slotId; beep(580, 0.08); fadeThen(() => startBootSequence()); return; }
   if (restoreGameState(record.state)) {
     beep(580, 0.11);
     msg(`[OK] Partida cargada · ${record.summary.playerName} (${shiftLabel(shift)})`, 1);
