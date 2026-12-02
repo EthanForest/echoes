@@ -510,7 +510,7 @@ body.boot-mode .boot-screen{
   height:100%;
   padding:20px;
 }
-body.menu-bg.paper-theme{background:#000 url("assets/menu_bg.png") center/cover no-repeat fixed}
+body.menu-bg.paper-theme{background:#000}
 body.menu-bg.paper-theme.login-mode .terminal{background:transparent;border:none;box-shadow:none}
 body.menu-bg.paper-theme.login-mode #win{background:transparent}
 body.login-mode .terminal{
@@ -1257,14 +1257,14 @@ const MODELS = [
   {id:"est_trinaria", cat:0, name:"Sistema Trinario", img:"Signals/trinary_star.png", audioSrc:"assets/audio/trinary_star.mp3", audioVol:0.48, freq:295, wave:"triangle", pattern:"band3", desc:"Tres focos gravitacionales sincronizados."},
   {id:"est_binaria", cat:0, name:"Estrella Binaria", img:"Signals/binary_star.png", audioSrc:"assets/audio/binary_star.mp3", audioVol:0.48, freq:255, wave:"triangle", pattern:"band3", desc:"Doble pico orbital con modulacion en 3 bandas."},
   // 1: Planeta y Lunas/Enanos (13 modelos)
-
-  {id:"pla_mercurio", cat:1, name:"Mercurio", img:"Signals/mercury.png", audioSrc:"assets/audio/mercury.mp3", audioVol:0.48, freq:120, wave:"sine", pattern:"band4", desc:"Planeta rocoso mas cercano al Sol, con extremos termicos."},
+  
   {id:"pla_venus", cat:1, name:"Venus", img:"Signals/venus.png", audioSrc:"assets/audio/venus.mp3", audioVol:0.48, freq:106, wave:"sine", pattern:"band4", desc:"Planeta rocoso con cobertura nubosa densa de alto albedo."},
   {id:"pla_marte", cat:1, name:"Marte", img:"Signals/mars.png", audioSrc:"assets/audio/mars.mp3", audioVol:0.48, freq:112, wave:"sine", pattern:"band4", desc:"Planeta rocoso con casquetes polares y superficie ferrosa."},
   {id:"pla_jupiter", cat:1, name:"Jupiter", img:"Signals/jupiter.png", audioSrc:"assets/audio/jupiter.mp3", audioVol:0.48, freq:132, wave:"sine", pattern:"band4", desc:"Gigante gaseoso con franjas atmosfericas densas."},
   {id:"pla_saturno", cat:1, name:"Saturno", img:"Signals/saturn.png", audioSrc:"assets/audio/saturn.mp3", audioVol:0.48, freq:148, wave:"triangle", pattern:"band4", desc:"Gigante gaseoso con sistema de anillos de alta densidad."},
   {id:"pla_urano", cat:1, name:"Urano", img:"Signals/uranus.png", audioSrc:"assets/audio/uranus.mp3", audioVol:0.48, freq:138, wave:"sine", pattern:"band4", desc:"Gigante helado con eje de rotacion fuertemente inclinado."},
   {id:"pla_neptuno", cat:1, name:"Neptuno", img:"Signals/neptune.png", audioSrc:"assets/audio/neptune.mp3", audioVol:0.48, freq:144, wave:"sine", pattern:"band4", desc:"Gigante helado profundo con vientos supersonicos."},
+  {id:"pla_mercurio", cat:1, name:"Mercurio", img:"Signals/mercury.png", audioSrc:"assets/audio/mercury.mp3", audioVol:0.48, freq:120, wave:"sine", pattern:"band4", desc:"Planeta rocoso mas cercano al Sol, con extremos termicos."},
   {id:"pla_exoplaneta", cat:1, name:"Exoplaneta", img:"Signals/exoplanet.png", audioSrc:"assets/audio/exoplanet.mp3", audioVol:0.48, freq:124, wave:"sine", pattern:"band4", desc:"Mundo extrasolar detectado por transito espectral."},
   {id:"pla_luna", cat:1, name:"Luna", img:"Signals/moon.png", audioSrc:"assets/audio/moon.mp3", audioVol:0.48, freq:94, wave:"sine", pattern:"band4", desc:"Satelite natural rocoso marcado por cuencas de impacto."},
   {id:"pla_io", cat:1, name:"Io", img:"Signals/io.png", audioSrc:"assets/audio/io.mp3", audioVol:0.48, freq:98, wave:"triangle", pattern:"band4", desc:"Satelite volcanico activo con flujo de plasma orbital."},
@@ -1440,7 +1440,6 @@ const ANOMALY_DEFS = [
     type: "virgo_dragon",
     title: "Virgo Red Dragon",
     img: "Signals/virgo_dragon_anomaly.png",
-    audioSrc: "assets/audio/virgo_reddragon.mp3",
     cat: 4,
     freq: 128,
     wave: "triangle",
@@ -1892,6 +1891,8 @@ function syncThemeClass() {
     document.body.classList.toggle("boot-mode", V === "boot");
     document.body.classList.toggle("login-mode", V === "intro" || V === "menu");
     document.body.classList.toggle("menu-bg", V === "menu");
+    const mc = document.getElementById("menuStarsCv");
+    if (mc && V !== "menu") mc.style.display = "none";
   }
 }
 
@@ -3565,6 +3566,39 @@ function getMapViewportMetrics(cv) {
   return {vw, vh, dpr};
 }
 
+function drawMenuStars(t) {
+  let cv = document.getElementById("menuStarsCv");
+  if (!cv) {
+    cv = document.createElement("canvas");
+    cv.id = "menuStarsCv";
+    cv.style.cssText = "position:fixed;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none";
+    document.body.prepend(cv);
+  }
+  cv.style.display = "block";
+  const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight;
+  if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) { cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); }
+  const cx = cv.getContext("2d");
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.fillStyle = "#000";
+  cx.fillRect(0, 0, vw, vh);
+  const camX = (Math.sin(t * 0.03) + 1) / 2 * Math.max(0, W - vw), camY = Math.max(0, (H - vh) / 2);
+  cx.strokeStyle = "rgba(168, 144, 104, 0.20)";
+  cx.lineWidth = 1;
+  const step = 90, gx0 = -(camX % step), gy0 = -(camY % step);
+  for (let x = gx0; x < vw; x += step) { const px = Math.round(x) + 0.5; cx.beginPath(); cx.moveTo(px, 0); cx.lineTo(px, vh); cx.stroke(); }
+  for (let y = gy0; y < vh; y += step) { const py = Math.round(y) + 0.5; cx.beginPath(); cx.moveTo(0, py); cx.lineTo(vw, py); cx.stroke(); }
+  cx.fillStyle = "#f5eedc";
+  stars.forEach(([x, y, r]) => {
+    const sx = x - camX, sy = y - camY;
+    if (sx < -2 || sx > vw + 2 || sy < -2 || sy > vh + 2) return;
+    cx.globalAlpha = 0.32 + 0.38 * Math.sin(t * 1.4 + x);
+    cx.beginPath();
+    cx.arc(sx, sy, r * 0.72, 0, Math.PI * 2);
+    cx.fill();
+  });
+  cx.globalAlpha = 1;
+}
+
 function drawMap(t) {
   const cv = $("#cv");
   if (!cv) return;
@@ -3963,6 +3997,7 @@ function loop(now) {
   const t = now / 1000;
   if (V === "boot") drawBoot();
   if (V === "map") drawMap(t);
+  if (V === "menu") drawMenuStars(t);
   if (V === "proc") {
     drawCRT(t);
     if (isSpectrogramEnabled()) drawSpectrogram(t);
@@ -4099,7 +4134,7 @@ function render() {
         </div>
         <div class="login-body">
           <div class="user-avatar-frame" aria-label="Usuario">
-            <img src="assets/avatar_main.jpg" alt="Usuario">
+            <img src="assets/avatar.jpg" alt="Usuario">
           </div>
           <div style="max-width:340px;margin:0 auto 18px;text-align:left">
             <label for="playerName" style="display:block;font-size:13px;font-weight:700;margin-bottom:8px">
@@ -4174,7 +4209,7 @@ function render() {
               <div class="mail-reader-head">
                 <div class="mail-sender-box">
                   <div class="mail-sender-avatar" aria-hidden="true">
-                    <img src="assets/User-avatar.webp" alt="">
+                    <img src="assets/avatar.jpg" alt="">
                   </div>
                   <span class="mail-sender-name">${senderLabel}</span>
                 </div>
