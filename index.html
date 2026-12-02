@@ -510,7 +510,9 @@ body.boot-mode .boot-screen{
   height:100%;
   padding:20px;
 }
-body.menu-bg{background:#000 url("assets/menu_bg.png") center/cover no-repeat fixed}
+body.menu-bg.paper-theme{background:#000 url("assets/menu_bg.png") center/cover no-repeat fixed}
+body.menu-bg.paper-theme.login-mode .terminal{background:transparent;border:none;box-shadow:none}
+body.menu-bg.paper-theme.login-mode #win{background:transparent}
 body.login-mode .terminal{
   background:transparent;
   border:none;
@@ -4096,7 +4098,7 @@ function render() {
         </div>
         <div class="login-body">
           <div class="user-avatar-frame" aria-label="Usuario">
-            <img src="assets/avatar_main.jpg" alt="Usuario">
+            <img src="assets/avatar.jpg" alt="Usuario">
           </div>
           <div style="max-width:340px;margin:0 auto 18px;text-align:left">
             <label for="playerName" style="display:block;font-size:13px;font-weight:700;margin-bottom:8px">
@@ -4171,7 +4173,7 @@ function render() {
               <div class="mail-reader-head">
                 <div class="mail-sender-box">
                   <div class="mail-sender-avatar" aria-hidden="true">
-                    <img src="assets/User-avatar.webp" alt="">
+                    <img src="assets/avatar.jpg" alt="">
                   </div>
                   <span class="mail-sender-name">${senderLabel}</span>
                 </div>
