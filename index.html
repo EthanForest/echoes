@@ -3566,6 +3566,15 @@ function getMapViewportMetrics(cv) {
   return {vw, vh, dpr};
 }
 
+// 1. Coordenadas normalizadas del ratón (-1 a 1; el centro es 0, 0)
+let targetX = 0, targetY = 0;
+let curX = 0, curY = 0;
+
+window.addEventListener("mousemove", (e) => {
+  targetX = (e.clientX / window.innerWidth) * 2 - 1;
+  targetY = (e.clientY / window.innerHeight) * 2 - 1;
+});
+
 function drawMenuStars(t) {
   let cv = document.getElementById("menuStarsCv");
   if (!cv) {
@@ -3576,20 +3585,30 @@ function drawMenuStars(t) {
   }
   cv.style.display = "block";
   const dpr = window.devicePixelRatio || 1, vw = window.innerWidth, vh = window.innerHeight;
-  if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) { cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); }
+  if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) {
+    cv.width = Math.round(vw * dpr);
+    cv.height = Math.round(vh * dpr);
+  }
   const cx = cv.getContext("2d");
   cx.setTransform(dpr, 0, 0, dpr, 0, 0);
   cx.fillStyle = "#000";
   cx.fillRect(0, 0, vw, vh);
-  const camX = (Math.sin(t * 0.03) + 1) / 2 * Math.max(0, W - vw), camY = Math.max(0, (H - vh) / 2);
-  cx.strokeStyle = "rgba(168, 144, 104, 0.20)";
-  cx.lineWidth = 1;
-  const step = 90, gx0 = -(camX % step), gy0 = -(camY % step);
-  for (let x = gx0; x < vw; x += step) { const px = Math.round(x) + 0.5; cx.beginPath(); cx.moveTo(px, 0); cx.lineTo(px, vh); cx.stroke(); }
-  for (let y = gy0; y < vh; y += step) { const py = Math.round(y) + 0.5; cx.beginPath(); cx.moveTo(0, py); cx.lineTo(vw, py); cx.stroke(); }
+
+  // 2. Interpolación suave (inercia) hacia la posición del cursor
+  curX += (targetX - curX) * 0.06;
+  curY += (targetY - curY) * 0.06;
+
+  const camX = Math.max(0, (W - vw) / 2);
+  const camY = Math.max(0, (H - vh) / 2);
+
   cx.fillStyle = "#f5eedc";
   stars.forEach(([x, y, r]) => {
-    const sx = x - camX, sy = y - camY;
+    // 3. Desplazamiento proporcional al radio (estrellas grandes = más cercanas)
+    const offsetX = curX * r * 14;
+    const offsetY = curY * r * 14;
+    const sx = x - camX - offsetX;
+    const sy = y - camY - offsetY;
+
     if (sx < -2 || sx > vw + 2 || sy < -2 || sy > vh + 2) return;
     cx.globalAlpha = 0.32 + 0.38 * Math.sin(t * 1.4 + x);
     cx.beginPath();
